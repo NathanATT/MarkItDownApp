@@ -7,6 +7,7 @@ A small native SwiftUI front-end for Microsoft's [MarkItDown](https://github.com
 - Preview the Markdown, copy it (⇧⌘C) or Save As (⌘S)
 - Optionally saves `name.md` next to each original (toolbar toggle / Settings). **This overwrites an existing .md with the same name.**
 - Right-click a row to reveal in Finder, convert again or remove
+- Themes: **Eggy** (default — Eggy's MarkItDown Machine 🐥🎩) or **Classic**, switchable in Settings (⌘,)
 
 ## Setup (once)
 

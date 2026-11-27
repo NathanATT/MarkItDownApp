@@ -14,10 +14,25 @@ swift build -c release
 BIN="$(swift build -c release --show-bin-path)/MarkItDownApp"
 
 APP="build/MarkItDown.app"
+
+# Quit any running copy first, otherwise it keeps running from the deleted bundle
+# and opening the new build shows a second MarkItDown in the Dock.
+if pgrep -x MarkItDown >/dev/null; then
+    echo "Quitting the running MarkItDown…"
+    osascript -e 'quit app id "local.markitdown.gui"' >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        pgrep -x MarkItDown >/dev/null || break
+        sleep 0.5
+    done
+    pkill -x MarkItDown 2>/dev/null || true
+fi
+
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/MarkItDown"
 cp Info.plist "$APP/Contents/Info.plist"
+cp Resources/Eggy/*.png "$APP/Contents/Resources/"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/"   # regenerate with scripts/make-icon.swift
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 echo "Built $(pwd)/$APP"
 

@@ -4,8 +4,11 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject var model: ConverterModel
+    @AppStorage(AppTheme.storageKey) private var theme: AppTheme = .eggy
     @State private var webAddress = ""
     @State private var dropTargeted = false
+
+    private var eggy: Bool { theme == .eggy }
 
     var body: some View {
         HSplitView {
@@ -13,7 +16,13 @@ struct ContentView: View {
                 .frame(minWidth: 260, idealWidth: 300, maxWidth: 440)
             detail
                 .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+                .background(eggy ? Eggy.cream : Color.clear)
         }
+        .navigationTitle(theme.appTitle)
+        .tint(eggy ? Eggy.beak : nil)
+        .fontDesign(eggy ? .rounded : nil)
+        .onAppear { theme.applyToApp() }
+        .onChange(of: theme) { $0.applyToApp() }
         .toolbar {
             ToolbarItemGroup {
                 Toggle(isOn: $model.saveNextToOriginal) {
@@ -40,11 +49,16 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(spacing: 0) {
+            if eggy {
+                EggyBanner()
+            }
+
             HStack {
-                TextField("Paste a web address…", text: $webAddress)
+                TextField(eggy ? "Paste a web address for Eggy…" : "Paste a web address…", text: $webAddress)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(convertWebAddress)
                 Button("Convert", action: convertWebAddress)
+                    .eggyProminent(eggy)
                     .disabled(webAddress.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(10)
@@ -52,15 +66,16 @@ struct ContentView: View {
             Divider()
 
             if model.jobs.isEmpty {
-                DropZone(targeted: dropTargeted, onChoose: openFiles)
+                DropZone(targeted: dropTargeted, eggy: eggy, onChoose: openFiles)
             } else {
                 List(selection: $model.selection) {
                     ForEach(model.jobs) { job in
-                        JobRow(job: job)
+                        JobRow(job: job, eggy: eggy)
                             .tag(job.id)
                             .contextMenu { rowMenu(for: job) }
                     }
                 }
+                .scrollContentBackground(eggy ? .hidden : .automatic)
                 .overlay {
                     if dropTargeted {
                         RoundedRectangle(cornerRadius: 8)
@@ -71,6 +86,7 @@ struct ContentView: View {
                 }
             }
         }
+        .background(eggy ? Eggy.butter.opacity(0.45) : Color.clear)
         .dropDestination(for: URL.self) { urls, _ in
             model.add(urls: urls)
             return !urls.isEmpty
@@ -108,6 +124,7 @@ struct ContentView: View {
                 HStack(spacing: 8) {
                     Text(job.displayName)
                         .font(.headline)
+                        .foregroundStyle(eggy ? Eggy.brown : .primary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer()
@@ -127,19 +144,31 @@ struct ContentView: View {
                     Button { saveAs(job) } label: {
                         Label("Save As…", systemImage: "square.and.arrow.down")
                     }
+                    .eggyProminent(eggy)
                     .keyboardShortcut("s")
                     .disabled(job.markdown.isEmpty)
                 }
                 .padding(10)
 
-                Divider()
+                if !eggy { Divider() }
 
                 if !job.markdown.isEmpty {
-                    MarkdownTextView(text: job.markdown)
+                    MarkdownTextView(text: job.markdown, eggy: eggy)
+                        .eggyCard(eggy)
                 } else {
                     statusPanel(for: job)
                 }
             }
+        } else if eggy {
+            VStack(spacing: 12) {
+                EggyImage(.llama, height: 220)
+                Text("Eggy's saddled up and ready")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(Eggy.brown)
+                Text("Pick a file and its Markdown will trot over here.")
+                    .foregroundStyle(Eggy.brown.opacity(0.7))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 8) {
                 Image(systemName: "doc.text")
@@ -155,28 +184,69 @@ struct ContentView: View {
     @ViewBuilder
     private func statusPanel(for job: Job) -> some View {
         VStack(spacing: 12) {
-            switch job.status {
-            case .queued:
-                Image(systemName: "clock").font(.system(size: 32)).foregroundStyle(.secondary)
-                Text("Waiting…").foregroundStyle(.secondary)
-            case .converting:
-                ProgressView()
-                Text("Converting…").foregroundStyle(.secondary)
-            case .failed(let message):
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 32))
-                    .foregroundStyle(.orange)
-                Text(message)
-                    .multilineTextAlignment(.center)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: 420)
-                Button("Try Again") { model.retry(job.id) }
-            case .done:
-                Text("The file converted, but contained no text.").foregroundStyle(.secondary)
+            if eggy {
+                eggyStatus(for: job)
+            } else {
+                classicStatus(for: job)
             }
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private func classicStatus(for job: Job) -> some View {
+        switch job.status {
+        case .queued:
+            Image(systemName: "clock").font(.system(size: 32)).foregroundStyle(.secondary)
+            Text("Waiting…").foregroundStyle(.secondary)
+        case .converting:
+            ProgressView()
+            Text("Converting…").foregroundStyle(.secondary)
+        case .failed(let message):
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 32))
+                .foregroundStyle(.orange)
+            errorText(message)
+            Button("Try Again") { model.retry(job.id) }
+        case .done:
+            Text("The file converted, but contained no text.").foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func eggyStatus(for job: Job) -> some View {
+        switch job.status {
+        case .queued:
+            EggyImage(.tophat, height: 140)
+            Text("Eggy will get to this one next")
+                .font(.headline)
+                .foregroundStyle(Eggy.brown)
+        case .converting:
+            FlyingEggy()
+            Text("Eggy is flying your file over…")
+                .font(.headline)
+                .foregroundStyle(Eggy.brown)
+            ProgressView().controlSize(.small)
+        case .failed(let message):
+            EggyImage(.no, height: 170)
+            errorText(message)
+                .foregroundStyle(Eggy.brown)
+            Button("Try Again") { model.retry(job.id) }
+                .buttonStyle(.borderedProminent)
+                .tint(Eggy.tulip)
+        case .done:
+            EggyImage(.tophat, height: 140)
+            Text("Eggy looked everywhere, but this file had no text.")
+                .foregroundStyle(Eggy.brown)
+        }
+    }
+
+    private func errorText(_ message: String) -> some View {
+        Text(message)
+            .multilineTextAlignment(.center)
+            .textSelection(.enabled)
+            .frame(maxWidth: 420)
     }
 
     // MARK: Actions
@@ -223,35 +293,57 @@ struct ContentView: View {
 
 struct DropZone: View {
     let targeted: Bool
+    let eggy: Bool
     let onChoose: () -> Void
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: "arrow.down.doc")
-                .font(.system(size: 40))
-                .foregroundStyle(targeted ? Color.accentColor : .secondary)
-            Text("Drop files or folders here")
-                .font(.headline)
+            if eggy {
+                EggyImage(.tulips, height: 150)
+                    .scaleEffect(targeted ? 1.08 : 1)
+                    .rotationEffect(.degrees(targeted ? -4 : 0))
+                    .animation(.spring(response: 0.35, dampingFraction: 0.55), value: targeted)
+                Text(targeted ? "Ooh, for me?" : "Drop files for Eggy!")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(Eggy.brown)
+            } else {
+                Image(systemName: "arrow.down.doc")
+                    .font(.system(size: 40))
+                    .foregroundStyle(targeted ? Color.accentColor : .secondary)
+                Text("Drop files or folders here")
+                    .font(.headline)
+            }
             Text("PDF, Word, PowerPoint, Excel, HTML, images and more")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(eggy ? Eggy.brown.opacity(0.7) : .secondary)
                 .multilineTextAlignment(.center)
             Button("Choose Files…", action: onChoose)
+                .eggyProminent(eggy)
                 .padding(.top, 4)
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [6]))
-                .foregroundStyle(targeted ? Color.accentColor : Color.secondary.opacity(0.4))
+            RoundedRectangle(cornerRadius: eggy ? 18 : 12, style: .continuous)
+                .strokeBorder(style: StrokeStyle(lineWidth: eggy ? 2.5 : 2, dash: eggy ? [8, 6] : [6]))
+                .foregroundStyle(borderColor)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(eggy ? Eggy.paper.opacity(targeted ? 0.9 : 0.6) : .clear)
+                )
                 .padding(12)
         )
+    }
+
+    private var borderColor: Color {
+        if eggy { return targeted ? Eggy.beak : Eggy.yolk }
+        return targeted ? Color.accentColor : Color.secondary.opacity(0.4)
     }
 }
 
 struct JobRow: View {
     let job: Job
+    var eggy: Bool = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -259,17 +351,18 @@ struct JobRow: View {
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(job.displayName)
+                    .foregroundStyle(eggy ? Eggy.brown : .primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if case .failed(let message) = job.status {
                     Text(message)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(eggy ? Eggy.tulip : .red)
                         .lineLimit(2)
                 } else if let saved = job.savedTo {
                     Text("Saved as \(saved.lastPathComponent)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(eggy ? Eggy.brown.opacity(0.65) : .secondary)
                         .lineLimit(1)
                 }
             }
@@ -281,13 +374,13 @@ struct JobRow: View {
     private var statusIcon: some View {
         switch job.status {
         case .queued:
-            Image(systemName: "clock").foregroundStyle(.secondary)
+            Image(systemName: "clock").foregroundStyle(eggy ? Eggy.ribbon : .secondary)
         case .converting:
             ProgressView().controlSize(.small)
         case .done:
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(eggy ? Eggy.leaf : .green)
         case .failed:
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(eggy ? Eggy.tulip : .orange)
         }
     }
 }
@@ -295,6 +388,7 @@ struct JobRow: View {
 /// A fast, read-only, selectable text view (handles very large documents better than SwiftUI Text).
 struct MarkdownTextView: NSViewRepresentable {
     let text: String
+    var eggy: Bool = false
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSTextView.scrollableTextView()
@@ -305,6 +399,7 @@ struct MarkdownTextView: NSViewRepresentable {
             textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
             textView.textContainerInset = NSSize(width: 12, height: 12)
             textView.string = text
+            applyColors(scrollView, textView)
         }
         return scrollView
     }
@@ -315,14 +410,29 @@ struct MarkdownTextView: NSViewRepresentable {
             textView.string = text
             textView.scrollToBeginningOfDocument(nil)
         }
+        applyColors(scrollView, textView)
+    }
+
+    private func applyColors(_ scrollView: NSScrollView, _ textView: NSTextView) {
+        let background: NSColor = eggy ? Eggy.paperNS : .textBackgroundColor
+        textView.backgroundColor = background
+        scrollView.backgroundColor = background
+        textView.textColor = eggy ? Eggy.brownNS : .textColor
+        textView.textContainerInset = eggy ? NSSize(width: 18, height: 16) : NSSize(width: 12, height: 12)
     }
 }
 
 struct SettingsView: View {
     @EnvironmentObject var model: ConverterModel
+    @AppStorage(AppTheme.storageKey) private var theme: AppTheme = .eggy
 
     var body: some View {
         Form {
+            Picker("Theme:", selection: $theme) {
+                ForEach(AppTheme.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
             Toggle("Save a .md file next to each converted file", isOn: $model.saveNextToOriginal)
             TextField("markitdown location:", text: $model.customToolPath, prompt: Text("Find automatically"))
             Text(model.toolStatus)

@@ -8,6 +8,8 @@
     <string>MarkItDown</string>
     <key>CFBundleIdentifier</key>
     <string>local.markitdown.gui</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleExecutable</key>
     <string>MarkItDown</string>
     <key>CFBundlePackageType</key>
