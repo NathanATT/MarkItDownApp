@@ -1,0 +1,9 @@
+# SwiftPM / build outputs
+.build/
+build/
+*.xcodeproj/xcuserdata/
+.swiftpm/
+DerivedData/
+
+# macOS
+.DS_Store
